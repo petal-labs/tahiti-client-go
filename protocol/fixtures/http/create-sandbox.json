@@ -1,0 +1,69 @@
+{
+  "description": "Creates a sandbox with a workspace-scoped idempotency key and returns its lease.",
+  "operation": "create_sandbox",
+  "input": {
+    "idempotency_key": "acquire-01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/sandboxes",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json",
+      "idempotency-key": "acquire-01"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "state": "ready",
+      "lease_id": "lease_01",
+      "expires_at_unix_ms": 1767225600000
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "state": "ready",
+      "lease_id": "lease_01",
+      "expires_at_unix_ms": 1767225600000
+    }
+  }
+}

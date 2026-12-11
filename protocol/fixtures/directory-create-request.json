@@ -1,0 +1,7 @@
+{
+  "version": { "major": 1, "minor": 0 },
+  "sandbox_id": "sbx_01",
+  "path": "src/nested",
+  "parents": true,
+  "scopes": ["fs.write"]
+}

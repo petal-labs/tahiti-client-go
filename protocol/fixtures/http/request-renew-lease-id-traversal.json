@@ -1,0 +1,20 @@
+{
+  "description": "A lease ID that would change the renewal path is refused before sending.",
+  "operation": "renew_lease",
+  "input": {
+    "lease_id": "../sandboxes",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "sandbox_id": "sbx_01"
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

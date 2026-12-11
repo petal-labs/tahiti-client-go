@@ -1,0 +1,25 @@
+{
+  "description": "Idempotency keys are 1-128 safe ASCII characters.",
+  "operation": "create_sandbox",
+  "input": {
+    "idempotency_key": "acquire 01\r\nTenant: attacker",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ]
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

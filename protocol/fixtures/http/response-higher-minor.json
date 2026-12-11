@@ -1,0 +1,35 @@
+{
+  "description": "The server may not select a minor above the client's.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.9",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "lease_id": "lease_01",
+      "sandbox_id": "sbx_01",
+      "expires_at_unix_ms": 1794787200000
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "malformed_response"
+    }
+  }
+}

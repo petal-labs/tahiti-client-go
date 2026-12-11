@@ -1,0 +1,29 @@
+{
+  "description": "A lease ID must be a protocol identifier; nothing is sent.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "../lease",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

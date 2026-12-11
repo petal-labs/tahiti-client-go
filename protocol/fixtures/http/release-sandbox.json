@@ -1,0 +1,41 @@
+{
+  "description": "Releases the claim made with the same idempotency key; it has no body.",
+  "operation": "release_sandbox",
+  "input": {
+    "idempotency_key": "acquire-01",
+    "sandbox_id": "sbx_01"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/sandboxes/sbx_01/release",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "idempotency-key": "acquire-01"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "state": "stopped"
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "state": "stopped"
+    }
+  }
+}

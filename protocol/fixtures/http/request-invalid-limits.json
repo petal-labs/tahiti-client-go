@@ -1,0 +1,29 @@
+{
+  "description": "Stable limits are enforced before sending.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 0,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

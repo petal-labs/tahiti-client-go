@@ -1,0 +1,101 @@
+{
+  "description": "Lists a directory.",
+  "operation": "list_files",
+  "input": {
+    "lease_id": "lease_list",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "path": "src",
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/files/list",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_list",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "path": "src",
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "entries": [
+        {
+          "name": "lib",
+          "kind": "directory",
+          "size": 0,
+          "modified_unix_ms": 1794787200000
+        },
+        {
+          "name": "link",
+          "kind": "symlink",
+          "size": 0,
+          "modified_unix_ms": 1794787200000
+        },
+        {
+          "name": "main.rs",
+          "kind": "file",
+          "size": 5,
+          "modified_unix_ms": 1794787200000
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "entries": [
+        {
+          "name": "lib",
+          "kind": "directory",
+          "size": 0,
+          "modified_unix_ms": 1794787200000
+        },
+        {
+          "name": "link",
+          "kind": "symlink",
+          "size": 0,
+          "modified_unix_ms": 1794787200000
+        },
+        {
+          "name": "main.rs",
+          "kind": "file",
+          "size": 5,
+          "modified_unix_ms": 1794787200000
+        }
+      ],
+      "omitted": 0
+    }
+  }
+}

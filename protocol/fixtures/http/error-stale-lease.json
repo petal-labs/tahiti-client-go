@@ -1,0 +1,70 @@
+{
+  "description": "A released, expired, or superseded lease is refused as stale_lease.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_superseded",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/exec",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_superseded",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 6
+      },
+      "code": "stale_lease",
+      "message": "lease is not the sandbox's current lease"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "server",
+      "status": 409,
+      "code": "stale_lease"
+    }
+  }
+}

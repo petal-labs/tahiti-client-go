@@ -1,0 +1,809 @@
+openapi: 3.0.3
+info:
+  title: Tahiti Sandbox Protocol
+  version: 1.8.0
+  description: |
+    Versioned control-plane models for Tahiti sandboxes. Tenant identity is
+    derived from authenticated transport context and is never accepted in a
+    request body.
+servers:
+  - url: https://localhost
+paths:
+  /v1/sandboxes:
+    post:
+      operationId: createSandbox
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SandboxSpec"
+      responses:
+        "200":
+          description: >-
+            The claim: the sandbox status and the lease that the data-plane
+            operations must name. A replay of the same Idempotency-Key returns
+            the same lease, even after it was released or expired.
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxClaim"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/LeaseConflict"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/sandboxes/{sandbox_id}/release:
+    post:
+      operationId: releaseSandbox
+      description: |
+        Releases the claim made by the createSandbox call with the same
+        Idempotency-Key for this sandbox. Release is idempotent: a claim that
+        is already released, has expired, or never existed reports `stopped`,
+        so retries and crash recovery can always release.
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: sandbox_id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Identifier"
+      responses:
+        "200":
+          description: Sandbox status after release
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/exec:
+    post:
+      operationId: execSandbox
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/LeaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecRequest"
+      responses:
+        "202":
+          description: Execution accepted
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/files/read:
+    post:
+      operationId: readFile
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/LeaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileReadRequest"
+      responses:
+        "200":
+          description: Bounded byte range of a workspace file
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileReadResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/files/list:
+    post:
+      operationId: listFiles
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/LeaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileListRequest"
+      responses:
+        "200":
+          description: Sorted, bounded directory listing
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileListing"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/files/write:
+    post:
+      operationId: writeFile
+      description: |
+        Atomically creates, or with `overwrite` replaces, one regular file of at
+        most 16 MiB. The content must match the declared size and SHA-256. A
+        failure before publication leaves the target unchanged. From protocol
+        1.8, a failure after the new content may have become visible is 500
+        `unconfirmed`: treat the write as failed but possibly visible, and
+        converge by reading the file or writing it again with `overwrite`.
+        Requires the `fs.write` scope.
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/LeaseId"
+        - name: Tahiti-File-Write
+          in: header
+          required: true
+          description: The write request as compact JSON; the body is the raw content.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileWriteRequest"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              maxLength: 16777216
+      responses:
+        "200":
+          description: Durably committed file
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileWriteResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/files/mkdir:
+    post:
+      operationId: createDirectory
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - $ref: "#/components/parameters/LeaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectoryCreateRequest"
+      responses:
+        "200":
+          description: Directory present
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryCreateResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/leases/{lease_id}:
+    get:
+      operationId: getLease
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - name: lease_id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Identifier"
+      responses:
+        "200":
+          description: Current lease
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+  /v1/leases/{lease_id}/renew:
+    post:
+      operationId: renewLease
+      description: |
+        Extends the caller's active lease on `sandbox_id` by the server's
+        configured lease duration, measured from now. The client names no
+        duration. A lease that is released, expired, superseded, or not this
+        workload's is refused with 409 stale_lease, and nothing is changed. A
+        server refuses this operation negotiated below protocol 1.7.
+      parameters:
+        - $ref: "#/components/parameters/RequestedProtocolVersion"
+        - name: lease_id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Identifier"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaseRenewRequest"
+      responses:
+        "200":
+          description: The renewed lease and its new expiry
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lease"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StaleLease"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "426":
+          $ref: "#/components/responses/IncompatibleVersion"
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Workspace-scoped key for durable acquisition deduplication; release
+        names the acquisition by the same key.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: "^[A-Za-z0-9._-]+$"
+    LeaseId:
+      name: Tahiti-Lease-Id
+      in: header
+      required: true
+      description: >-
+        The lease from createSandbox that this operation acts under. A server
+        refuses any lease that is not the sandbox's current active lease for
+        the authenticated workload with 409 stale_lease, and refuses
+        data-plane operations negotiated below protocol 1.6. The lease is
+        authorization only: it is never forwarded to the guest.
+      schema:
+        $ref: "#/components/schemas/Identifier"
+    RequestedProtocolVersion:
+      name: Tahiti-Protocol-Version
+      in: header
+      required: true
+      description: Requested major and minor protocol version.
+      schema:
+        type: string
+        pattern: "^[0-9]+[.][0-9]+$"
+        maxLength: 11
+  headers:
+    NegotiatedProtocolVersion:
+      description: Negotiated major and minor protocol version.
+      required: true
+      schema:
+        type: string
+        pattern: "^[0-9]+[.][0-9]+$"
+        maxLength: 11
+  responses:
+    InvalidRequest:
+      description: The closed request schema or a stable validation rule failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    MessageTooLarge:
+      description: The request exceeded the 65536-byte protocol limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    IncompatibleVersion:
+      description: The requested major protocol version is unsupported.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthenticated:
+      description: Workload authentication is missing, invalid, or expired.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: The verified workload is not authorized for this resource.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    LeaseConflict:
+      description: >-
+        The sandbox already has an active lease from another claim; a sandbox
+        has at most one writer.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    StaleLease:
+      description: >-
+        The named lease is released, expired, superseded, or not this
+        workload's; nothing was done.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    ProtocolVersion:
+      type: object
+      additionalProperties: false
+      required: [major, minor]
+      properties:
+        major:
+          type: integer
+          format: uint16
+          minimum: 0
+          maximum: 65535
+        minor:
+          type: integer
+          format: uint16
+          minimum: 0
+          maximum: 65535
+    Identifier:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z0-9_-]+$"
+    Scope:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z][a-z0-9]*([._:-][a-z0-9]+)*$"
+    SandboxSpec:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, image, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        image:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: "^[^\\u0000-\\u001F\\u007F]+$"
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    SandboxState:
+      type: string
+      enum: [pending, ready, stopped, failed]
+    SandboxStatus:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, state]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        state:
+          $ref: "#/components/schemas/SandboxState"
+    SandboxClaim:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, state, lease_id, expires_at_unix_ms]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        state:
+          $ref: "#/components/schemas/SandboxState"
+        lease_id:
+          $ref: "#/components/schemas/Identifier"
+        expires_at_unix_ms:
+          type: integer
+          format: uint64
+          minimum: 1
+    Lease:
+      type: object
+      additionalProperties: false
+      required: [version, lease_id, sandbox_id, expires_at_unix_ms]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        lease_id:
+          $ref: "#/components/schemas/Identifier"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        expires_at_unix_ms:
+          type: integer
+          format: uint64
+          minimum: 1
+    LeaseRenewRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+    ExecRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, argv, timeout_ms, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        argv:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            type: string
+            maxLength: 4096
+            pattern: "^[^\\u0000]*$"
+        cwd:
+          type: string
+          description: >-
+            Workspace-relative working directory made of normal path components.
+            Absolute paths and `.` or `..` components are rejected; the guest
+            canonicalizes the result inside the workspace. Defaults to the
+            workspace root.
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[^/\\u0000]+(/[^/\\u0000]+)*$"
+        timeout_ms:
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 300000
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    FileReadRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, path, max_bytes, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        path:
+          type: string
+          description: >-
+            Workspace-relative path of a regular file. Absolute paths and `.`
+            or `..` components are rejected; the guest never follows symlinks.
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[^/\\u0000]+(/[^/\\u0000]+)*$"
+        offset:
+          type: integer
+          format: uint64
+          minimum: 0
+          maximum: 9223372036854775807
+          default: 0
+        max_bytes:
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 32768
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    FileListRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        path:
+          type: string
+          description: Workspace-relative directory; the workspace root when absent.
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[^/\\u0000]+(/[^/\\u0000]+)*$"
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    FileKind:
+      type: string
+      enum: [file, directory, symlink, other]
+    FileEntry:
+      type: object
+      additionalProperties: false
+      required: [name, kind, size, modified_unix_ms]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: "^[^/\\u0000]+$"
+        kind:
+          $ref: "#/components/schemas/FileKind"
+        size:
+          type: integer
+          format: uint64
+          minimum: 0
+          description: Size in bytes for regular files; zero for every other kind.
+        modified_unix_ms:
+          type: integer
+          format: uint64
+          minimum: 0
+    FileListing:
+      type: object
+      additionalProperties: false
+      required: [version, entries, omitted]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        entries:
+          type: array
+          maxItems: 1000
+          description: Entries in strictly ascending byte order of name.
+          items:
+            $ref: "#/components/schemas/FileEntry"
+        omitted:
+          type: integer
+          format: uint32
+          minimum: 0
+          description: Entries beyond the limit or with names that are not UTF-8.
+    FileReadResult:
+      type: object
+      additionalProperties: false
+      required: [version, offset, size, modified_unix_ms, eof, data]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        offset:
+          type: integer
+          format: uint64
+          minimum: 0
+        size:
+          type: integer
+          format: uint64
+          minimum: 0
+        modified_unix_ms:
+          type: integer
+          format: uint64
+          minimum: 0
+        eof:
+          type: boolean
+        data:
+          type: string
+          format: byte
+          maxLength: 43692
+    Sha256:
+      type: string
+      description: Lowercase hexadecimal SHA-256 digest.
+      pattern: "^[0-9a-f]{64}$"
+    FileWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, path, size, sha256, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        path:
+          type: string
+          description: Workspace-relative file path; its parent directory must exist.
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[^/\\u0000]+(/[^/\\u0000]+)*$"
+        size:
+          type: integer
+          format: uint64
+          minimum: 0
+          maximum: 16777216
+        sha256:
+          $ref: "#/components/schemas/Sha256"
+        overwrite:
+          type: boolean
+          default: false
+          description: Replace an existing regular file; otherwise an existing entry fails.
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    FileWriteResult:
+      type: object
+      additionalProperties: false
+      required: [version, size, sha256, modified_unix_ms]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        size:
+          type: integer
+          format: uint64
+          minimum: 0
+          maximum: 16777216
+        sha256:
+          $ref: "#/components/schemas/Sha256"
+        modified_unix_ms:
+          type: integer
+          format: uint64
+          minimum: 0
+    DirectoryCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [version, sandbox_id, path, scopes]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        sandbox_id:
+          $ref: "#/components/schemas/Identifier"
+        path:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[^/\\u0000]+(/[^/\\u0000]+)*$"
+        parents:
+          type: boolean
+          default: false
+          description: Create missing parents and accept an existing directory.
+        scopes:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Scope"
+    DirectoryCreateResult:
+      type: object
+      additionalProperties: false
+      required: [version, created]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        created:
+          type: boolean
+          description: False when parents was set and the directory already existed.
+    ErrorCode:
+      type: string
+      enum:
+        - invalid_request
+        - message_too_large
+        - incompatible_version
+        - internal
+        - missing_credential
+        - invalid_identity
+        - expired_identity
+        - untrusted_identity
+        - forbidden
+        - configuration
+        - stale_lease
+        - lease_conflict
+        - unconfirmed
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [version, code, message]
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1024
+

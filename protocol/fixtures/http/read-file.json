@@ -1,0 +1,73 @@
+{
+  "description": "Reads one bounded byte range.",
+  "operation": "read_file",
+  "input": {
+    "lease_id": "lease_read",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "path": "src/main.rs",
+      "offset": 0,
+      "max_bytes": 32768,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/files/read",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_read",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "path": "src/main.rs",
+      "offset": 0,
+      "max_bytes": 32768,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "offset": 0,
+      "size": 5,
+      "modified_unix_ms": 1794787200000,
+      "eof": true,
+      "data": "aGVsbG8="
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "offset": 0,
+      "size": 5,
+      "modified_unix_ms": 1794787200000,
+      "eof": true,
+      "data": "aGVsbG8="
+    }
+  }
+}

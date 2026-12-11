@@ -1,0 +1,14 @@
+{
+  "description": "The released sandbox is an identifier, never a path fragment.",
+  "operation": "release_sandbox",
+  "input": {
+    "idempotency_key": "acquire-01",
+    "sandbox_id": "sbx_01/../../leases"
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

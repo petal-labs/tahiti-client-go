@@ -1,0 +1,70 @@
+{
+  "description": "The server's size refusal is reported by code.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/exec",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_01",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "response": {
+    "status": 413,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 4
+      },
+      "code": "message_too_large",
+      "message": "request exceeds the 65536-byte protocol limit"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "server",
+      "status": 413,
+      "code": "message_too_large"
+    }
+  }
+}

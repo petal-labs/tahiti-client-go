@@ -1,0 +1,36 @@
+{
+  "description": "A stable error envelope maps to its code.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 4
+      },
+      "code": "forbidden",
+      "message": "workload is not authorized"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "server",
+      "status": 403,
+      "code": "forbidden"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "A non-JSON body fails without echoing it.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "text": "<html>secret-token-value</html>"
+  },
+  "expect": {
+    "error": {
+      "kind": "malformed_response"
+    }
+  }
+}

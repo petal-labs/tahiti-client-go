@@ -1,0 +1,26 @@
+{
+  "description": "Redirects are never followed.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 307,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "location": "http://attacker.example/v1/leases/lease_01"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "malformed_response"
+    }
+  }
+}

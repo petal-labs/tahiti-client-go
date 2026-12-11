@@ -1,0 +1,50 @@
+{
+  "description": "A server below 1.7 has no public renewal, so a renewal answer negotiated below 1.7 fails closed.",
+  "operation": "renew_lease",
+  "input": {
+    "lease_id": "lease_01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "sandbox_id": "sbx_01"
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/leases/lease_01/renew",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "sandbox_id": "sbx_01"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.6",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 6
+      },
+      "lease_id": "lease_01",
+      "sandbox_id": "sbx_01",
+      "expires_at_unix_ms": 1794790800000
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "incompatible_version"
+    }
+  }
+}

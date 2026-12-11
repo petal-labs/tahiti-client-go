@@ -1,0 +1,60 @@
+{
+  "description": "A claim without its lease, as a 1.5 server would answer, is malformed.",
+  "operation": "create_sandbox",
+  "input": {
+    "idempotency_key": "acquire-01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/sandboxes",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json",
+      "idempotency-key": "acquire-01"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "state": "ready"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "malformed_response"
+    }
+  }
+}

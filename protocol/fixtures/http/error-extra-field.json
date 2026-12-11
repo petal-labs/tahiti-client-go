@@ -1,0 +1,35 @@
+{
+  "description": "Error envelopes are closed objects too.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 4
+      },
+      "code": "invalid_identity",
+      "message": "identity is invalid",
+      "detail": "secret-token-value"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "malformed_response"
+    }
+  }
+}

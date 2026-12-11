@@ -1,0 +1,57 @@
+{
+  "description": "Execution is unary: 202 with no body and no stream.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_exec",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/exec",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_exec",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "expect": {
+    "result": null
+  }
+}

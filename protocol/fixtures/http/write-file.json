@@ -1,0 +1,75 @@
+{
+  "description": "The write request travels in a header; the body is the raw content.",
+  "operation": "write_file",
+  "input": {
+    "lease_id": "lease_write",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "path": "src/main.rs",
+      "size": 5,
+      "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+      "overwrite": false,
+      "scopes": [
+        "fs.write"
+      ]
+    },
+    "content": "hello"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/files/write",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "tahiti-lease-id": "lease_write",
+      "content-type": "application/octet-stream"
+    },
+    "header_json": {
+      "tahiti-file-write": {
+        "version": {
+          "major": 1,
+          "minor": 0
+        },
+        "sandbox_id": "sbx_01",
+        "path": "src/main.rs",
+        "size": 5,
+        "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "overwrite": false,
+        "scopes": [
+          "fs.write"
+        ]
+      }
+    },
+    "content": "hello"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "size": 5,
+      "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+      "modified_unix_ms": 1794787200000
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "size": 5,
+      "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+      "modified_unix_ms": 1794787200000
+    }
+  }
+}

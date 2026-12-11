@@ -1,0 +1,33 @@
+{
+  "description": "The server rejects the client's major version.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "lease_01"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/leases/lease_01",
+    "headers": {
+      "tahiti-protocol-version": "1.8"
+    }
+  },
+  "response": {
+    "status": 426,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 2,
+        "minor": 0
+      },
+      "code": "incompatible_version",
+      "message": "protocol major version is not supported"
+    }
+  },
+  "expect": {
+    "error": {
+      "kind": "incompatible_version"
+    }
+  }
+}

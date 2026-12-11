@@ -1,0 +1,56 @@
+{
+  "description": "Renews a lease for the server's configured duration; the request names no duration.",
+  "operation": "renew_lease",
+  "input": {
+    "lease_id": "lease_01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "sandbox_id": "sbx_01"
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/leases/lease_01/renew",
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "sandbox_id": "sbx_01"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.8",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "lease_id": "lease_01",
+      "sandbox_id": "sbx_01",
+      "expires_at_unix_ms": 1794790800000
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 7
+      },
+      "lease_id": "lease_01",
+      "sandbox_id": "sbx_01",
+      "expires_at_unix_ms": 1794790800000
+    }
+  }
+}

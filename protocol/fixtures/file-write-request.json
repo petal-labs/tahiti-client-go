@@ -1,0 +1,9 @@
+{
+  "version": { "major": 1, "minor": 0 },
+  "sandbox_id": "sbx_01",
+  "path": "src/main.rs",
+  "size": 5,
+  "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+  "overwrite": false,
+  "scopes": ["fs.write"]
+}

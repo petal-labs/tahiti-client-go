@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "description": "Keyed telemetry references shared by the Go and Rust implementations: ref:<kind>:<first 16 bytes, in hex, of HMAC-SHA256 over the domain \"tahiti.telemetry.v1\", kind, scope, and value, each prefixed by its byte length as a big-endian u64>. The key is a public test key, never a deployment key.",
+  "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "vectors": [
+    {
+      "kind": "run",
+      "scope": "",
+      "value": "run-a",
+      "reference": "ref:run:546ccebf661d5ee6456194bdffe1632f"
+    },
+    {
+      "kind": "sandbox",
+      "scope": "run-a",
+      "value": "sandbox-a",
+      "reference": "ref:sandbox:fdbc25b656d02a0ac56bdf45a602369b"
+    },
+    {
+      "kind": "sandbox",
+      "scope": "run-b",
+      "value": "sandbox-a",
+      "reference": "ref:sandbox:45e99c0043adb3a3608f8358c19c23fb"
+    },
+    {
+      "kind": "run",
+      "scope": "",
+      "value": "sandbox-a",
+      "reference": "ref:run:6b7d7af567768c29a3ec6867b5d337e2"
+    },
+    {
+      "kind": "request",
+      "scope": "run-a",
+      "value": "req_0123456789abcdef0123456789abcdef",
+      "reference": "ref:request:e8a9c3223c54d7b54133d807fcb85ec0"
+    },
+    {
+      "kind": "approval",
+      "scope": "run-a",
+      "value": "apr_0123456789abcdef",
+      "reference": "ref:approval:f4b71c9c1318cd49e61b90b064712a32"
+    },
+    {
+      "kind": "artifact",
+      "scope": "bee7b1998d9f54fb5560aef0bfff074caca24260170e5e1b8e4da9da64a5c6ab",
+      "value": "sha256:abababababababababababababababababababababababababababababababab",
+      "reference": "ref:artifact:783e403ac746b72a2556145de95f6b65"
+    }
+  ]
+}

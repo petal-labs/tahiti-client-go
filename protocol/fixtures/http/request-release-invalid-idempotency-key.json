@@ -1,0 +1,14 @@
+{
+  "description": "Release takes the acquisition's key, under the same rules.",
+  "operation": "release_sandbox",
+  "input": {
+    "idempotency_key": "",
+    "sandbox_id": "sbx_01"
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

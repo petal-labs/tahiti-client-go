@@ -1,0 +1,9 @@
+{
+  "version": { "major": 1, "minor": 0 },
+  "entries": [
+    { "name": "lib", "kind": "directory", "size": 0, "modified_unix_ms": 1794787200000 },
+    { "name": "link", "kind": "symlink", "size": 0, "modified_unix_ms": 1794787200000 },
+    { "name": "main.rs", "kind": "file", "size": 5, "modified_unix_ms": 1794787200000 }
+  ],
+  "omitted": 0
+}

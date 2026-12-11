@@ -1,0 +1,13 @@
+{
+  "description": "Path parameters are identifiers, never path fragments.",
+  "operation": "get_lease",
+  "input": {
+    "lease_id": "../sandboxes"
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

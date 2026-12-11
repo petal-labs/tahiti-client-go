@@ -1,0 +1,29 @@
+{
+  "description": "A request model for another major is never sent.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_01",
+    "request": {
+      "version": {
+        "major": 2,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "echo",
+        "hello"
+      ],
+      "cwd": "src",
+      "timeout_ms": 5000,
+      "scopes": [
+        "fs.read"
+      ]
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}

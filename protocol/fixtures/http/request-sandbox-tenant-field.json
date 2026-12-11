@@ -1,0 +1,26 @@
+{
+  "description": "Sandbox creation cannot name a tenant or workspace either.",
+  "operation": "create_sandbox",
+  "input": {
+    "idempotency_key": "acquire-01",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "sandbox_id": "sbx_01",
+      "image": "registry.example/tahiti:1.0.0",
+      "scopes": [
+        "fs.read",
+        "network.egress"
+      ],
+      "workspace_id": "other"
+    }
+  },
+  "request": null,
+  "expect": {
+    "error": {
+      "kind": "invalid_request"
+    }
+  }
+}
