@@ -15,7 +15,7 @@
     "method": "POST",
     "path": "/v1/leases/lease_superseded/renew",
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json"
     },
     "json": {
@@ -29,7 +29,7 @@
   "response": {
     "status": 409,
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json"
     },
     "json": {

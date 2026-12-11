@@ -33,13 +33,25 @@ func actions() map[string]action {
 	path := field("string", "Workspace-relative path of normal components.", true)
 	return map[string]action{
 		"exec": {spec: tool.ActionSpec{
-			Description: "Start an allowed program in the sandbox. Execution is accepted, not awaited; it produces no output stream.",
+			Description: "Run an allowed program in the sandbox. Protocol 1.9+ servers return bounded stdout/stderr, exit code, and termination; older servers accept the command without output.",
 			Inputs: map[string]tool.FieldSpec{
 				"argv":       {Type: "array", Required: true, Description: "Exact absolute program path, then its arguments.", Items: &tool.FieldSpec{Type: "string"}},
 				"cwd":        field("string", "Workspace-relative working directory.", false),
 				"timeout_ms": field("integer", "Timeout, at most the operator's ceiling.", false),
 			},
-			Outputs:     map[string]tool.FieldSpec{"accepted": field("boolean", "Tahiti accepted the command.", true)},
+			Outputs: map[string]tool.FieldSpec{
+				"accepted":         field("boolean", "Tahiti accepted the command.", true),
+				"termination":      field("string", "How the command ended (protocol 1.9+).", false),
+				"exit_code":        field("integer", "Exit status when termination is exited.", false),
+				"signal":           field("integer", "Signal number when termination is signaled.", false),
+				"stdout":           field("string", "UTF-8 stdout (bounded to 16 KiB).", false),
+				"stdout_base64":    field("string", "Non-UTF-8 stdout (bounded to 16 KiB).", false),
+				"stderr":           field("string", "UTF-8 stderr (bounded to 16 KiB).", false),
+				"stderr_base64":    field("string", "Non-UTF-8 stderr (bounded to 16 KiB).", false),
+				"stdout_truncated": field("boolean", "Whether stdout exceeded 16 KiB.", false),
+				"stderr_truncated": field("boolean", "Whether stderr exceeded 16 KiB.", false),
+				"duration_ms":      field("integer", "Wall-clock duration in milliseconds.", false),
+			},
 			LLMCallable: &callable,
 			Safety:      classified(tool.SideEffectSideEffect, "Runs an operator-allowed program in the sandbox."),
 		}, build: buildExec},
@@ -128,10 +140,34 @@ func buildExec(config Config, in inputs) (call, error) {
 		request.TimeoutMs = uint32(*timeout)
 	}
 	return func(ctx context.Context, files leased) (map[string]any, error) {
-		if err := files.Exec(ctx, request); err != nil {
+		result, err := files.Exec(ctx, request)
+		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"accepted": true}, nil
+		outputs := map[string]any{"accepted": true}
+		if result != nil {
+			outputs["termination"] = string(result.Termination)
+			if result.ExitCode != nil {
+				outputs["exit_code"] = *result.ExitCode
+			}
+			if result.Signal != nil {
+				outputs["signal"] = *result.Signal
+			}
+			if utf8.Valid(result.Stdout) {
+				outputs["stdout"] = string(result.Stdout)
+			} else {
+				outputs["stdout_base64"] = base64.StdEncoding.EncodeToString(result.Stdout)
+			}
+			if utf8.Valid(result.Stderr) {
+				outputs["stderr"] = string(result.Stderr)
+			} else {
+				outputs["stderr_base64"] = base64.StdEncoding.EncodeToString(result.Stderr)
+			}
+			outputs["stdout_truncated"] = result.StdoutTruncated
+			outputs["stderr_truncated"] = result.StderrTruncated
+			outputs["duration_ms"] = result.DurationMs
+		}
+		return outputs, nil
 	}, nil
 }
 

@@ -163,7 +163,7 @@ func TestEveryOperationAgainstTheDeployedService(t *testing.T) {
 	if string(read.Data) != string(content) {
 		t.Fatalf("read back %q", read.Data)
 	}
-	if err := owner.Exec(ctx, lease, ExecRequest{
+	if _, err := owner.Exec(ctx, lease, ExecRequest{
 		Version: spec.Version, SandboxId: sandbox, Argv: []string{"/bin/true"}, TimeoutMs: 1000,
 		Scopes: []string{"process.exec"},
 	}); err != nil {

@@ -57,6 +57,14 @@ func TestGeneratedModelsReadGoldenProtocolValues(t *testing.T) {
 		t.Fatalf("unexpected exec request: %#v", execRequest)
 	}
 
+	execResult := readFixture[ExecResult](t, "exec-result.json")
+	if execResult.Version.Major != 1 || execResult.Version.Minor != 9 ||
+		execResult.Termination != Exited || execResult.ExitCode == nil || *execResult.ExitCode != 0 ||
+		string(execResult.Stdout) != "hello\n" || len(execResult.Stderr) != 0 ||
+		execResult.StdoutTruncated || execResult.StderrTruncated || execResult.DurationMs != 12 {
+		t.Fatalf("unexpected exec result: %#v", execResult)
+	}
+
 	readRequest := readFixture[FileReadRequest](t, "file-read-request.json")
 	if readRequest.Path != "src/main.rs" || readRequest.MaxBytes != 32768 {
 		t.Fatalf("unexpected read request: %#v", readRequest)
@@ -151,5 +159,14 @@ func TestGeneratedEnumsValidateKnownValues(t *testing.T) {
 	}
 	if SandboxState("unknown").Valid() {
 		t.Fatal("unknown sandbox state must be invalid")
+	}
+
+	for _, kind := range []ExecTerminationKind{Cancelled, Exited, OutputLimitExceeded, Signaled, TimedOut} {
+		if !kind.Valid() {
+			t.Fatalf("generated exec termination kind should be valid: %q", kind)
+		}
+	}
+	if ExecTerminationKind("unknown").Valid() {
+		t.Fatal("unknown exec termination kind must be invalid")
 	}
 }

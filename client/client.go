@@ -34,7 +34,7 @@ import (
 // The protocol version this client requests.
 const (
 	ProtocolMajor = 1
-	ProtocolMinor = 8
+	ProtocolMinor = 9
 )
 
 // LeaseFencedMinor is the first minor whose servers fence data-plane
@@ -45,6 +45,10 @@ const LeaseFencedMinor = 6
 // RenewalMinor is the first minor that serves renewLease. A renewal answer
 // negotiated below it fails with KindIncompatibleVersion.
 const RenewalMinor = 7
+
+// ExecResultMinor is the first minor whose servers return HTTP 200 with a
+// bounded ExecResult from execSandbox instead of HTTP 202 Accepted.
+const ExecResultMinor = 9
 
 // DefaultTimeout bounds one call, from connect to the last response byte.
 const DefaultTimeout = 30 * time.Second
@@ -154,26 +158,26 @@ func (c *Client) ReleaseSandbox(ctx context.Context, idempotencyKey, sandboxID s
 	})
 }
 
-// Exec starts a command (execSandbox) under leaseID. Execution is unary: the
-// server accepts it with no body and no output stream (ADR-009).
-func (c *Client) Exec(ctx context.Context, leaseID string, request ExecRequest) error {
+// Exec runs a command (execSandbox) under leaseID. Protocol 1.9+ servers
+// wait for completion and return HTTP 200 with a bounded ExecResult; protocol
+// 1.6-1.8 servers return HTTP 202 with an empty body, which yields (nil, nil).
+func (c *Client) Exec(ctx context.Context, leaseID string, request ExecRequest) (*ExecResult, error) {
 	request.Scopes = nonNil(request.Scopes)
 	if !validIdentifier(leaseID) || !validExecRequest(request) {
-		return invalidRequest()
+		return nil, invalidRequest()
 	}
 	body, err := encode(request)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	params := &api.ExecSandboxParams{TahitiProtocolVersion: versionHeader, TahitiLeaseId: leaseID}
 	response, err := do(ctx, func() (*http.Response, error) {
 		return c.api.ExecSandboxWithBody(ctx, params, "application/json", bytes.NewReader(body))
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = accept(response, http.StatusAccepted, false, LeaseFencedMinor)
-	return err
+	return acceptExec(response)
 }
 
 // ReadFile reads one bounded byte range (readFile) under leaseID.
@@ -315,10 +319,8 @@ func do(ctx context.Context, send func() (*http.Response, error)) (*http.Respons
 	}
 }
 
-// accept checks status, negotiated version (at least minMinor), media type,
-// and size, maps refusals to their stable error, and returns the success
-// body.
-func accept(response *http.Response, status int, json bool, minMinor uint64) ([]byte, error) {
+// readResponse reads one bounded body and maps refusal statuses to errors.
+func readResponse(response *http.Response) ([]byte, error) {
 	defer response.Body.Close()
 	if response.ContentLength > maxMessageBytes {
 		return nil, failure(KindResponseTooLarge)
@@ -340,10 +342,21 @@ func accept(response *http.Response, status int, json bool, minMinor uint64) ([]
 		}
 		return nil, &Error{Kind: KindServer, Status: response.StatusCode, Code: envelope.Code}
 	}
+	return body, nil
+}
+
+// accept checks status, negotiated version (at least minMinor), media type,
+// and size, maps refusals to their stable error, and returns the success
+// body.
+func accept(response *http.Response, status int, json bool, minMinor uint64) ([]byte, error) {
+	body, err := readResponse(response)
+	if err != nil {
+		return nil, err
+	}
 	if response.StatusCode != status {
 		return nil, malformed()
 	}
-	if err := negotiated(response.Header, minMinor); err != nil {
+	if _, err := negotiated(response.Header, minMinor); err != nil {
 		return nil, err
 	}
 	if json && !isJSON(response.Header) || !json && len(body) != 0 {
@@ -352,13 +365,47 @@ func accept(response *http.Response, status int, json bool, minMinor uint64) ([]
 	return body, nil
 }
 
+// acceptExec accepts either a protocol 1.9+ 200 OK JSON ExecResult or a
+// protocol 1.6-1.8 202 Accepted empty response.
+func acceptExec(response *http.Response) (*ExecResult, error) {
+	body, err := readResponse(response)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusAccepted {
+		return nil, malformed()
+	}
+	minor, err := negotiated(response.Header, LeaseFencedMinor)
+	if err != nil {
+		return nil, err
+	}
+	switch response.StatusCode {
+	case http.StatusOK:
+		if minor < ExecResultMinor || !isJSON(response.Header) {
+			return nil, malformed()
+		}
+		var result ExecResult
+		if decodeStrict(body, &result) != nil || !validExecResult(result) {
+			return nil, malformed()
+		}
+		return &result, nil
+	case http.StatusAccepted:
+		if minor >= ExecResultMinor || len(body) != 0 {
+			return nil, malformed()
+		}
+		return nil, nil
+	default:
+		return nil, malformed()
+	}
+}
+
 // negotiated requires this major and at most this minor: the server selects
 // the lower of the two minors. Below minMinor the server lacks a guarantee
 // the operation depends on, which is an incompatible version.
-func negotiated(header http.Header, minMinor uint64) error {
+func negotiated(header http.Header, minMinor uint64) (uint64, error) {
 	values := header.Values("Tahiti-Protocol-Version")
 	if len(values) != 1 {
-		return malformed()
+		return 0, malformed()
 	}
 	major, minor, found := strings.Cut(values[0], ".")
 	number := func(text string) (uint64, bool) {
@@ -371,18 +418,18 @@ func negotiated(header http.Header, minMinor uint64) error {
 	majorValue, majorValid := number(major)
 	minorValue, minorValid := number(minor)
 	if !found || !majorValid || !minorValid {
-		return malformed()
+		return 0, malformed()
 	}
 	if majorValue != ProtocolMajor {
-		return failure(KindIncompatibleVersion)
+		return 0, failure(KindIncompatibleVersion)
 	}
 	if minorValue > ProtocolMinor {
-		return malformed()
+		return 0, malformed()
 	}
 	if minorValue < minMinor {
-		return failure(KindIncompatibleVersion)
+		return 0, failure(KindIncompatibleVersion)
 	}
-	return nil
+	return minorValue, nil
 }
 
 func isJSON(header http.Header) bool {

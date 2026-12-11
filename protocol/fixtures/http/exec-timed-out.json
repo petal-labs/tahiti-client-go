@@ -1,0 +1,79 @@
+{
+  "description": "Protocol 1.9 execSandbox reports timed_out without exit_code when timeout_ms elapses.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_exec",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "/bin/sleep",
+        "5"
+      ],
+      "timeout_ms": 100,
+      "scopes": [
+        "process.exec"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/exec",
+    "headers": {
+      "tahiti-protocol-version": "1.9",
+      "tahiti-lease-id": "lease_exec",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "/bin/sleep",
+        "5"
+      ],
+      "timeout_ms": 100,
+      "scopes": [
+        "process.exec"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.9",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "termination": "timed_out",
+      "stdout": "",
+      "stderr": "",
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_ms": 104
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "termination": "timed_out",
+      "stdout": "",
+      "stderr": "",
+      "stdout_truncated": false,
+      "stderr_truncated": false,
+      "duration_ms": 104
+    }
+  }
+}

@@ -200,7 +200,11 @@ func call(ctx context.Context, c *Client, operation string, input fixtureInput) 
 		if err := strictInput(input.Request, &request); err != nil {
 			return nil, err
 		}
-		return nil, c.Exec(ctx, input.LeaseID, request)
+		result, err := c.Exec(ctx, input.LeaseID, request)
+		if err != nil || result == nil {
+			return nil, err
+		}
+		return *result, nil
 	case "read_file":
 		var request FileReadRequest
 		if err := strictInput(input.Request, &request); err != nil {

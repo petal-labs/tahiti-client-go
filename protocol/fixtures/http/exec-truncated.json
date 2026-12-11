@@ -1,0 +1,83 @@
+{
+  "description": "Protocol 1.9 execSandbox caps inline stdout/stderr and sets truncation flags when output exceeds 16 KiB.",
+  "operation": "exec",
+  "input": {
+    "lease_id": "lease_exec",
+    "request": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "/bin/sh",
+        "-c",
+        "head -c 20000 /dev/zero | tr '\\0' a"
+      ],
+      "timeout_ms": 5000,
+      "scopes": [
+        "process.exec"
+      ]
+    }
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/exec",
+    "headers": {
+      "tahiti-protocol-version": "1.9",
+      "tahiti-lease-id": "lease_exec",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "sandbox_id": "sbx_01",
+      "argv": [
+        "/bin/sh",
+        "-c",
+        "head -c 20000 /dev/zero | tr '\\0' a"
+      ],
+      "timeout_ms": 5000,
+      "scopes": [
+        "process.exec"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "tahiti-protocol-version": "1.9",
+      "content-type": "application/json"
+    },
+    "json": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "termination": "exited",
+      "exit_code": 0,
+      "stdout": "YWFhYQ==",
+      "stderr": "",
+      "stdout_truncated": true,
+      "stderr_truncated": false,
+      "duration_ms": 25
+    }
+  },
+  "expect": {
+    "result": {
+      "version": {
+        "major": 1,
+        "minor": 9
+      },
+      "termination": "exited",
+      "exit_code": 0,
+      "stdout": "YWFhYQ==",
+      "stderr": "",
+      "stdout_truncated": true,
+      "stderr_truncated": false,
+      "duration_ms": 25
+    }
+  }
+}

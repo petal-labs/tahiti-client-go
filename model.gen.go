@@ -54,6 +54,33 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for ExecTerminationKind.
+const (
+	Cancelled           ExecTerminationKind = "cancelled"
+	Exited              ExecTerminationKind = "exited"
+	OutputLimitExceeded ExecTerminationKind = "output_limit_exceeded"
+	Signaled            ExecTerminationKind = "signaled"
+	TimedOut            ExecTerminationKind = "timed_out"
+)
+
+// Valid indicates whether the value is a known member of the ExecTerminationKind enum.
+func (e ExecTerminationKind) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Exited:
+		return true
+	case OutputLimitExceeded:
+		return true
+	case Signaled:
+		return true
+	case TimedOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	Directory FileKind = "directory"
@@ -140,6 +167,30 @@ type ExecRequest struct {
 	TimeoutMs uint32          `json:"timeout_ms"`
 	Version   ProtocolVersion `json:"version"`
 }
+
+// ExecResult defines model for ExecResult.
+type ExecResult struct {
+	DurationMs uint64 `json:"duration_ms"`
+
+	// ExitCode Present iff `termination` is `exited`.
+	ExitCode *int32 `json:"exit_code,omitempty"`
+
+	// Signal Present iff `termination` is `signaled`.
+	Signal *int32 `json:"signal,omitempty"`
+
+	// Stderr Base64-encoded stderr bytes, capped at 16,384 raw bytes.
+	Stderr          []byte `json:"stderr"`
+	StderrTruncated bool   `json:"stderr_truncated"`
+
+	// Stdout Base64-encoded stdout bytes, capped at 16,384 raw bytes.
+	Stdout          []byte              `json:"stdout"`
+	StdoutTruncated bool                `json:"stdout_truncated"`
+	Termination     ExecTerminationKind `json:"termination"`
+	Version         ProtocolVersion     `json:"version"`
+}
+
+// ExecTerminationKind defines model for ExecTerminationKind.
+type ExecTerminationKind string
 
 // FileEntry defines model for FileEntry.
 type FileEntry struct {

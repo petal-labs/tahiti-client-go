@@ -36,12 +36,23 @@ func (f *fakeFiles) calls() int {
 	return len(f.execs) + len(f.reads) + len(f.lists) + len(f.writes) + len(f.mkdirs)
 }
 
-func (f *fakeFiles) Exec(_ context.Context, lease string, request tahiti.ExecRequest) error {
+func (f *fakeFiles) Exec(_ context.Context, lease string, request tahiti.ExecRequest) (*tahiti.ExecResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.leases = append(f.leases, lease)
 	f.execs = append(f.execs, request)
-	return f.failWith
+	if f.failWith != nil {
+		return nil, f.failWith
+	}
+	code := int32(0)
+	return &tahiti.ExecResult{
+		Version:     request.Version,
+		Termination: tahiti.ExecExited,
+		ExitCode:    &code,
+		Stdout:      []byte("M src/main.rs\n"),
+		Stderr:      []byte{},
+		DurationMs:  5,
+	}, nil
 }
 
 func (f *fakeFiles) ReadFile(_ context.Context, lease string, request tahiti.FileReadRequest) (tahiti.FileReadResult, error) {
@@ -162,7 +173,7 @@ func TestAnAllowedCommandAndFileOperationCompleteThroughPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out["accepted"] != true {
+	if out["accepted"] != true || out["termination"] != "exited" || out["exit_code"] != int32(0) || out["stdout"] != "M src/main.rs\n" {
 		t.Fatalf("exec outputs: %v", out)
 	}
 	exec := files.execs[0]

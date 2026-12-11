@@ -1,0 +1,13 @@
+{
+  "version": {
+    "major": 1,
+    "minor": 9
+  },
+  "termination": "exited",
+  "exit_code": 0,
+  "stdout": "aGVsbG8K",
+  "stderr": "",
+  "stdout_truncated": false,
+  "stderr_truncated": false,
+  "duration_ms": 12
+}

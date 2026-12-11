@@ -20,7 +20,7 @@
     "method": "POST",
     "path": "/v1/sandboxes",
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json",
       "idempotency-key": "acquire-01"
     },
@@ -40,7 +40,7 @@
   "response": {
     "status": 409,
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json"
     },
     "json": {

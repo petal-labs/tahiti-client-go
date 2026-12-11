@@ -10,6 +10,8 @@ type (
 	ErrorCode              = api.ErrorCode
 	ErrorEnvelope          = api.ErrorEnvelope
 	ExecRequest            = api.ExecRequest
+	ExecResult             = api.ExecResult
+	ExecTerminationKind    = api.ExecTerminationKind
 	FileEntry              = api.FileEntry
 	FileKind               = api.FileKind
 	FileListRequest        = api.FileListRequest
@@ -27,7 +29,7 @@ type (
 	SandboxStatus          = api.SandboxStatus
 )
 
-// Sandbox states and file kinds.
+// Sandbox states, file kinds, and exec termination kinds.
 const (
 	SandboxPending = api.Pending
 	SandboxReady   = api.Ready
@@ -38,4 +40,10 @@ const (
 	EntryDirectory = api.Directory
 	EntrySymlink   = api.Symlink
 	EntryOther     = api.Other
+
+	ExecExited              = api.Exited
+	ExecSignaled            = api.Signaled
+	ExecTimedOut            = api.TimedOut
+	ExecOutputLimitExceeded = api.OutputLimitExceeded
+	ExecCancelled           = api.Cancelled
 )

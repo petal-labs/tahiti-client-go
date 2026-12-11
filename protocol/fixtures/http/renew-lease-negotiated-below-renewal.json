@@ -15,7 +15,7 @@
     "method": "POST",
     "path": "/v1/leases/lease_01/renew",
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json"
     },
     "json": {

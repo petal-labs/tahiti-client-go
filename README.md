@@ -6,7 +6,7 @@ agent sandbox.
 
 ## Provenance
 
-Extracted from `petal-labs/tahiti` at commit `0562492d61a921fb3810b6c784de6890c354334f` (`0562492`, protocol `v1.8.0`).
+Extracted from `petal-labs/tahiti` (synced to protocol `v1.9.0`, including bounded `execSandbox` output).
 The `petalflow/` submodule lives here while `tahiti-client-go` is private so public
 `petal-labs/petalflow` CI does not depend on a private module; it can be moved into
 `petal-labs/petalflow` once `tahiti-client-go` is made public.

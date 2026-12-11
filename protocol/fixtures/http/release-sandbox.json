@@ -9,14 +9,14 @@
     "method": "POST",
     "path": "/v1/sandboxes/sbx_01/release",
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "idempotency-key": "acquire-01"
     }
   },
   "response": {
     "status": 200,
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "application/json"
     },
     "json": {

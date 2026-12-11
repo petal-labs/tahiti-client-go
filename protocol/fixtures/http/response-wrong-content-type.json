@@ -8,13 +8,13 @@
     "method": "GET",
     "path": "/v1/leases/lease_01",
     "headers": {
-      "tahiti-protocol-version": "1.8"
+      "tahiti-protocol-version": "1.9"
     }
   },
   "response": {
     "status": 200,
     "headers": {
-      "tahiti-protocol-version": "1.8",
+      "tahiti-protocol-version": "1.9",
       "content-type": "text/plain"
     },
     "json": {

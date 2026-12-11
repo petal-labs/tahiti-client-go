@@ -74,7 +74,7 @@ func (e *Error) Unwrap() error { return e.cause }
 // Files is the part of the Tahiti client the tool uses; *client.Client
 // satisfies it. Every call names the lease it acts under (protocol 1.6).
 type Files interface {
-	Exec(ctx context.Context, leaseID string, request tahiti.ExecRequest) error
+	Exec(ctx context.Context, leaseID string, request tahiti.ExecRequest) (*tahiti.ExecResult, error)
 	ReadFile(ctx context.Context, leaseID string, request tahiti.FileReadRequest) (tahiti.FileReadResult, error)
 	ListFiles(ctx context.Context, leaseID string, request tahiti.FileListRequest) (tahiti.FileListing, error)
 	WriteFile(ctx context.Context, leaseID string, request tahiti.FileWriteRequest, content []byte) (tahiti.FileWriteResult, error)
@@ -89,7 +89,7 @@ type leased struct {
 	lease string
 }
 
-func (l leased) Exec(ctx context.Context, request tahiti.ExecRequest) error {
+func (l leased) Exec(ctx context.Context, request tahiti.ExecRequest) (*tahiti.ExecResult, error) {
 	return l.files.Exec(ctx, l.lease, request)
 }
 

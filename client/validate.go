@@ -227,3 +227,22 @@ func validErrorEnvelope(envelope ErrorEnvelope) bool {
 	return validVersion(envelope.Version) && envelope.Code.Valid() &&
 		len(envelope.Message) > 0 && len(envelope.Message) <= 1024
 }
+
+const maxExecStreamBytes = 16384
+
+func validExecResult(result ExecResult) bool {
+	if !validVersion(result.Version) || !result.Termination.Valid() ||
+		len(result.Stdout) > maxExecStreamBytes || len(result.Stderr) > maxExecStreamBytes {
+		return false
+	}
+	switch result.Termination {
+	case api.Exited:
+		return result.ExitCode != nil && result.Signal == nil
+	case api.Signaled:
+		return result.ExitCode == nil && result.Signal != nil && *result.Signal > 0
+	case api.TimedOut, api.OutputLimitExceeded, api.Cancelled:
+		return result.ExitCode == nil && result.Signal == nil
+	default:
+		return false
+	}
+}

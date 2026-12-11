@@ -67,6 +67,33 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for ExecTerminationKind.
+const (
+	Cancelled           ExecTerminationKind = "cancelled"
+	Exited              ExecTerminationKind = "exited"
+	OutputLimitExceeded ExecTerminationKind = "output_limit_exceeded"
+	Signaled            ExecTerminationKind = "signaled"
+	TimedOut            ExecTerminationKind = "timed_out"
+)
+
+// Valid indicates whether the value is a known member of the ExecTerminationKind enum.
+func (e ExecTerminationKind) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Exited:
+		return true
+	case OutputLimitExceeded:
+		return true
+	case Signaled:
+		return true
+	case TimedOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	Directory FileKind = "directory"
@@ -153,6 +180,30 @@ type ExecRequest struct {
 	TimeoutMs uint32          `json:"timeout_ms"`
 	Version   ProtocolVersion `json:"version"`
 }
+
+// ExecResult defines model for ExecResult.
+type ExecResult struct {
+	DurationMs uint64 `json:"duration_ms"`
+
+	// ExitCode Present iff `termination` is `exited`.
+	ExitCode *int32 `json:"exit_code,omitempty"`
+
+	// Signal Present iff `termination` is `signaled`.
+	Signal *int32 `json:"signal,omitempty"`
+
+	// Stderr Base64-encoded stderr bytes, capped at 16,384 raw bytes.
+	Stderr          []byte `json:"stderr"`
+	StderrTruncated bool   `json:"stderr_truncated"`
+
+	// Stdout Base64-encoded stdout bytes, capped at 16,384 raw bytes.
+	Stdout          []byte              `json:"stdout"`
+	StdoutTruncated bool                `json:"stdout_truncated"`
+	Termination     ExecTerminationKind `json:"termination"`
+	Version         ProtocolVersion     `json:"version"`
+}
+
+// ExecTerminationKind defines model for ExecTerminationKind.
+type ExecTerminationKind string
 
 // FileEntry defines model for FileEntry.
 type FileEntry struct {
@@ -492,10 +543,22 @@ type ClientInterface interface {
 
 	// ExecSandboxWithBody performs a POST /v1/exec (the `ExecSandbox` operationId) request,
 	// with any type of body and a specified content type.
+	//
+	// Executes a command in the leased sandbox under `process.exec`.
+	// From protocol 1.9, the server waits for command completion and returns
+	// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+	// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+	// `202 Accepted` with an empty body.
 	ExecSandboxWithBody(ctx context.Context, params *ExecSandboxParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExecSandbox performs a POST /v1/exec (the `ExecSandbox` operationId) request.
 	// Takes a body of the `application/json` content type.
+	//
+	// Executes a command in the leased sandbox under `process.exec`.
+	// From protocol 1.9, the server waits for command completion and returns
+	// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+	// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+	// `202 Accepted` with an empty body.
 	ExecSandbox(ctx context.Context, params *ExecSandboxParams, body ExecSandboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListFilesWithBody performs a POST /v1/files/list (the `ListFiles` operationId) request,
@@ -576,6 +639,12 @@ type ClientInterface interface {
 
 // ExecSandboxWithBody performs a POST /v1/exec (the `ExecSandbox` operationId) request,
 // with any type of body and a specified content type.
+//
+// Executes a command in the leased sandbox under `process.exec`.
+// From protocol 1.9, the server waits for command completion and returns
+// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+// `202 Accepted` with an empty body.
 func (c *Client) ExecSandboxWithBody(ctx context.Context, params *ExecSandboxParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExecSandboxRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
@@ -590,6 +659,12 @@ func (c *Client) ExecSandboxWithBody(ctx context.Context, params *ExecSandboxPar
 
 // ExecSandbox performs a POST /v1/exec (the `ExecSandbox` operationId) request.
 // Takes a body of the `application/json` content type.
+//
+// Executes a command in the leased sandbox under `process.exec`.
+// From protocol 1.9, the server waits for command completion and returns
+// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+// `202 Accepted` with an empty body.
 func (c *Client) ExecSandbox(ctx context.Context, params *ExecSandboxParams, body ExecSandboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExecSandboxRequest(c.Server, params, body)
 	if err != nil {
@@ -1389,11 +1464,23 @@ type ClientWithResponsesInterface interface {
 	// ExecSandboxWithBodyWithResponse performs a POST /v1/exec (the `ExecSandbox` operationId) request,
 	// with any type of body and a specified content type.
 	//
+	// Executes a command in the leased sandbox under `process.exec`.
+	// From protocol 1.9, the server waits for command completion and returns
+	// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+	// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+	// `202 Accepted` with an empty body.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	ExecSandboxWithBodyWithResponse(ctx context.Context, params *ExecSandboxParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecSandboxResponse, error)
 
 	// ExecSandboxWithResponse performs a POST /v1/exec (the `ExecSandbox` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Executes a command in the leased sandbox under `process.exec`.
+	// From protocol 1.9, the server waits for command completion and returns
+	// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+	// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+	// `202 Accepted` with an empty body.
 	ExecSandboxWithResponse(ctx context.Context, params *ExecSandboxParams, body ExecSandboxJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecSandboxResponse, error)
 
 	// ListFilesWithBodyWithResponse performs a POST /v1/files/list (the `ListFiles` operationId) request,
@@ -1488,6 +1575,11 @@ type ClientWithResponsesInterface interface {
 	ReleaseSandboxWithResponse(ctx context.Context, sandboxId Identifier, params *ReleaseSandboxParams, reqEditors ...RequestEditorFn) (*ReleaseSandboxResponse, error)
 }
 
+// ExecSandboxResponse200Headers the declared response headers of an HTTP 200 response for ExecSandbox
+type ExecSandboxResponse200Headers struct {
+	TahitiProtocolVersion string
+}
+
 // ExecSandboxResponse202Headers the declared response headers of an HTTP 202 response for ExecSandbox
 type ExecSandboxResponse202Headers struct {
 	TahitiProtocolVersion string
@@ -1496,6 +1588,8 @@ type ExecSandboxResponse202Headers struct {
 type ExecSandboxResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExecResult
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *InvalidRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -1508,8 +1602,15 @@ type ExecSandboxResponse struct {
 	JSON413 *MessageTooLarge
 	// JSON426 the response for an HTTP 426 `application/json` response
 	JSON426 *IncompatibleVersion
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ExecSandboxResponse200Headers
 	// Headers202 the parsed response headers for an HTTP 202 response
 	Headers202 *ExecSandboxResponse202Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExecSandboxResponse) GetJSON200() *ExecResult {
+	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -2273,6 +2374,12 @@ func (r ReleaseSandboxResponse) ContentType() string {
 // ExecSandboxWithBodyWithResponse performs a POST /v1/exec (the `ExecSandbox` operationId) request,
 // with any type of body and a specified content type.
 //
+// Executes a command in the leased sandbox under `process.exec`.
+// From protocol 1.9, the server waits for command completion and returns
+// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+// `202 Accepted` with an empty body.
+//
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ExecSandboxWithBodyWithResponse(ctx context.Context, params *ExecSandboxParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecSandboxResponse, error) {
 	rsp, err := c.ExecSandboxWithBody(ctx, params, contentType, body, reqEditors...)
@@ -2284,6 +2391,12 @@ func (c *ClientWithResponses) ExecSandboxWithBodyWithResponse(ctx context.Contex
 
 // ExecSandboxWithResponse performs a POST /v1/exec (the `ExecSandbox` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Executes a command in the leased sandbox under `process.exec`.
+// From protocol 1.9, the server waits for command completion and returns
+// `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+// at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+// `202 Accepted` with an empty body.
 func (c *ClientWithResponses) ExecSandboxWithResponse(ctx context.Context, params *ExecSandboxParams, body ExecSandboxJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecSandboxResponse, error) {
 	rsp, err := c.ExecSandbox(ctx, params, body, reqEditors...)
 	if err != nil {
@@ -2475,6 +2588,13 @@ func ParseExecSandboxResponse(rsp *http.Response) (*ExecSandboxResponse, error) 
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExecResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case rsp.StatusCode == 202:
 		break // No content-type
 
@@ -2523,6 +2643,16 @@ func ParseExecSandboxResponse(rsp *http.Response) (*ExecSandboxResponse, error) 
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers ExecSandboxResponse200Headers
+		if values := rsp.Header.Values("Tahiti-Protocol-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Tahiti-Protocol-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.TahitiProtocolVersion = value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 202:
 		var headers ExecSandboxResponse202Headers
 		if values := rsp.Header.Values("Tahiti-Protocol-Version"); len(values) > 0 {

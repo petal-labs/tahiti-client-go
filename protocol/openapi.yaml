@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Tahiti Sandbox Protocol
-  version: 1.8.0
+  version: 1.9.0
   description: |
     Versioned control-plane models for Tahiti sandboxes. Tenant identity is
     derived from authenticated transport context and is never accepted in a
@@ -83,6 +83,12 @@ paths:
   /v1/exec:
     post:
       operationId: execSandbox
+      description: |
+        Executes a command in the leased sandbox under `process.exec`.
+        From protocol 1.9, the server waits for command completion and returns
+        `200 OK` with a bounded `ExecResult` (`stdout` and `stderr` each capped
+        at 16,384 raw bytes, base64-encoded). Clients negotiating 1.6–1.8 receive
+        `202 Accepted` with an empty body.
       parameters:
         - $ref: "#/components/parameters/RequestedProtocolVersion"
         - $ref: "#/components/parameters/LeaseId"
@@ -93,8 +99,17 @@ paths:
             schema:
               $ref: "#/components/schemas/ExecRequest"
       responses:
+        "200":
+          description: Execution completed (protocol 1.9 and later)
+          headers:
+            Tahiti-Protocol-Version:
+              $ref: "#/components/headers/NegotiatedProtocolVersion"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecResult"
         "202":
-          description: Execution accepted
+          description: Execution accepted (protocol 1.6 through 1.8)
           headers:
             Tahiti-Protocol-Version:
               $ref: "#/components/headers/NegotiatedProtocolVersion"
@@ -567,6 +582,57 @@ components:
           uniqueItems: true
           items:
             $ref: "#/components/schemas/Scope"
+    ExecTerminationKind:
+      type: string
+      enum:
+        - exited
+        - signaled
+        - timed_out
+        - output_limit_exceeded
+        - cancelled
+    ExecResult:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - termination
+        - stdout
+        - stderr
+        - stdout_truncated
+        - stderr_truncated
+        - duration_ms
+      properties:
+        version:
+          $ref: "#/components/schemas/ProtocolVersion"
+        termination:
+          $ref: "#/components/schemas/ExecTerminationKind"
+        exit_code:
+          type: integer
+          format: int32
+          description: Present iff `termination` is `exited`.
+        signal:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Present iff `termination` is `signaled`.
+        stdout:
+          type: string
+          format: byte
+          maxLength: 21848
+          description: Base64-encoded stdout bytes, capped at 16,384 raw bytes.
+        stderr:
+          type: string
+          format: byte
+          maxLength: 21848
+          description: Base64-encoded stderr bytes, capped at 16,384 raw bytes.
+        stdout_truncated:
+          type: boolean
+        stderr_truncated:
+          type: boolean
+        duration_ms:
+          type: integer
+          format: uint64
+          minimum: 0
     FileReadRequest:
       type: object
       additionalProperties: false
