@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug in tahiti-client-go or the petalflow submodule
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** report security vulnerabilities here. Use [GitHub Security Advisories](https://github.com/petal-labs/tahiti-client-go/security/advisories/new) instead.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal code snippet, commands, or test case to reproduce the issue.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Environment
+      description: Module version / commit SHA, Go version, OS/arch, and Tahiti server protocol version.
+      placeholder: "go1.27.1 linux/amd64, Tahiti v1.9.0"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Error kinds, redacted logs, or related issues (never paste private keys or secrets).
+    validations:
+      required: false
