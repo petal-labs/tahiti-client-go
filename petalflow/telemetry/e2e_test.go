@@ -22,10 +22,10 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	tahiti "github.com/petal-labs/tahiti-client-go/client"
 	lifecycle "github.com/petal-labs/tahiti-client-go/petalflow"
 	"github.com/petal-labs/tahiti-client-go/petalflow/computer"
 	"github.com/petal-labs/tahiti-client-go/petalflow/telemetry"
-	tahiti "github.com/petal-labs/tahiti-client-go/client"
 )
 
 // fakeTahiti answers protocol 1.6 for one sandbox. A release can be made to

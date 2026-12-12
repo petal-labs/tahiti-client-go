@@ -85,6 +85,7 @@ type received struct {
 	method, path string
 	header       http.Header
 	body         []byte
+	tlsState     tls.ConnectionState
 }
 
 func loadFixtures(t *testing.T) map[string]fixture {
@@ -133,8 +134,12 @@ func newFakeServer(t *testing.T, configure func(*tls.Config)) *fakeServer {
 
 func (s *fakeServer) serve(writer http.ResponseWriter, request *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(request.Body, 17<<20))
+	var state tls.ConnectionState
+	if request.TLS != nil {
+		state = *request.TLS
+	}
 	s.mu.Lock()
-	s.requests = append(s.requests, received{request.Method, request.URL.Path, request.Header.Clone(), body})
+	s.requests = append(s.requests, received{request.Method, request.URL.Path, request.Header.Clone(), body, state})
 	response := s.current.Response
 	s.mu.Unlock()
 	if _, typed := response.Headers["content-type"]; !typed {
@@ -383,6 +388,9 @@ func TestOperationsMatchThePublishedContractAndFixtures(t *testing.T) {
 }
 
 func TestOnlyHTTPSOriginsWithoutCredentialsOrPathsAreAccepted(t *testing.T) {
+	authority, _ := newAuthority(t)
+	pool := x509.NewCertPool()
+	pool.AddCert(authority)
 	for _, base := range []string{
 		"http://localhost:8443",
 		"https://user:pass@localhost:8443",
@@ -391,7 +399,7 @@ func TestOnlyHTTPSOriginsWithoutCredentialsOrPathsAreAccepted(t *testing.T) {
 		"https://",
 		"localhost:8443",
 	} {
-		_, err := New(Config{BaseURL: base, TLS: &tls.Config{}})
+		_, err := New(Config{BaseURL: base, TLS: &tls.Config{RootCAs: pool}})
 		var failure *Error
 		if !errors.As(err, &failure) || failure.Kind != KindInvalidRequest {
 			t.Errorf("%s: %v", base, err)
@@ -403,6 +411,232 @@ func TestOnlyHTTPSOriginsWithoutCredentialsOrPathsAreAccepted(t *testing.T) {
 	if _, err := New(Config{BaseURL: "https://localhost:8443"}); err == nil {
 		t.Error("a client without TLS roots must be refused")
 	}
+}
+
+func TestTLSConfigGuardrails(t *testing.T) {
+	authority, _ := newAuthority(t)
+	pool := x509.NewCertPool()
+	pool.AddCert(authority)
+
+	cases := map[string]Config{
+		"nil TLS": {
+			BaseURL: "https://localhost:8443",
+		},
+		"nil RootCAs": {
+			BaseURL: "https://localhost:8443",
+			TLS:     &tls.Config{},
+		},
+		"InsecureSkipVerify": {
+			BaseURL: "https://localhost:8443",
+			TLS:     &tls.Config{RootCAs: pool, InsecureSkipVerify: true},
+		},
+		"MaxVersion below TLS 1.3": {
+			BaseURL: "https://localhost:8443",
+			TLS:     &tls.Config{RootCAs: pool, MaxVersion: tls.VersionTLS12},
+		},
+		"MinVersion above TLS 1.3": {
+			BaseURL: "https://localhost:8443",
+			TLS:     &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13 + 1},
+		},
+		"classical-only CurvePreferences without opt-out": {
+			BaseURL: "https://localhost:8443",
+			TLS:     &tls.Config{RootCAs: pool, CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256}},
+		},
+		"classical-only CurvePreferences with explicit hybrid": {
+			BaseURL:     "https://localhost:8443",
+			TLS:         &tls.Config{RootCAs: pool, CurvePreferences: []tls.CurveID{tls.CurveP384}},
+			KeyExchange: KeyExchangeHybrid,
+		},
+		"unknown KeyExchange policy": {
+			BaseURL:     "https://localhost:8443",
+			TLS:         &tls.Config{RootCAs: pool},
+			KeyExchange: KeyExchangePolicy("legacy"),
+		},
+		"contradictory hybrid curve under KeyExchangeClassical": {
+			BaseURL:     "https://localhost:8443",
+			TLS:         &tls.Config{RootCAs: pool, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519}},
+			KeyExchange: KeyExchangeClassical,
+		},
+		"contradictory MLKEM curve under KeyExchangeClassical": {
+			BaseURL:     "https://localhost:8443",
+			TLS:         &tls.Config{RootCAs: pool, CurvePreferences: []tls.CurveID{tls.SecP256r1MLKEM768}},
+			KeyExchange: KeyExchangeClassical,
+		},
+	}
+
+	for name, cfg := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := New(cfg)
+			var failure *Error
+			if !errors.As(err, &failure) || failure.Kind != KindInvalidRequest {
+				t.Fatalf("New(%s) = %v, want %s", name, err, KindInvalidRequest)
+			}
+		})
+	}
+}
+
+func TestTLS13HybridKeyExchangeAndClassicalFallback(t *testing.T) {
+	t.Run("default client negotiates X25519MLKEM768 with mTLS", func(t *testing.T) {
+		authority, authorityKey := newAuthority(t)
+		server := newFakeServer(t, func(config *tls.Config) {
+			pool := x509.NewCertPool()
+			pool.AddCert(authority)
+			config.MinVersion = tls.VersionTLS13
+			config.ClientCAs = pool
+			config.ClientAuth = tls.RequireAndVerifyClientCert
+		})
+		server.set(leaseFixture(t))
+
+		tlsCfg := server.roots()
+		tlsCfg.Certificates = []tls.Certificate{newClientCertificate(t, authority, authorityKey)}
+		c, err := New(Config{BaseURL: server.URL, TLS: tlsCfg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.GetLease(context.Background(), "lease_01"); err != nil {
+			t.Fatalf("hybrid mTLS call failed: %v", err)
+		}
+		reqs := server.taken()
+		if len(reqs) != 1 {
+			t.Fatalf("got %d requests, want 1", len(reqs))
+		}
+		if reqs[0].tlsState.Version != tls.VersionTLS13 {
+			t.Errorf("negotiated version = %#x, want TLS 1.3 (%#x)", reqs[0].tlsState.Version, tls.VersionTLS13)
+		}
+		if reqs[0].tlsState.CurveID != tls.X25519MLKEM768 {
+			t.Errorf("negotiated CurveID = %v, want %v", reqs[0].tlsState.CurveID, tls.X25519MLKEM768)
+		}
+	})
+
+	t.Run("explicit CurvePreferences including X25519MLKEM768 succeeds", func(t *testing.T) {
+		server := newFakeServer(t, func(config *tls.Config) {
+			config.MinVersion = tls.VersionTLS13
+		})
+		server.set(leaseFixture(t))
+
+		tlsCfg := server.roots()
+		tlsCfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}
+		c, err := New(Config{BaseURL: server.URL, TLS: tlsCfg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.GetLease(context.Background(), "lease_01"); err != nil {
+			t.Fatalf("call failed: %v", err)
+		}
+		reqs := server.taken()
+		if len(reqs) != 1 || reqs[0].tlsState.CurveID != tls.X25519MLKEM768 {
+			t.Fatalf("negotiated = %+v, want X25519MLKEM768", reqs)
+		}
+	})
+
+	t.Run("default client falls back cleanly against classical-only server", func(t *testing.T) {
+		server := newFakeServer(t, func(config *tls.Config) {
+			config.MinVersion = tls.VersionTLS13
+			config.CurvePreferences = []tls.CurveID{tls.X25519}
+		})
+		server.set(leaseFixture(t))
+
+		c, err := New(Config{BaseURL: server.URL, TLS: server.roots()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.GetLease(context.Background(), "lease_01"); err != nil {
+			t.Fatalf("classical fallback call failed: %v", err)
+		}
+		reqs := server.taken()
+		if len(reqs) != 1 {
+			t.Fatalf("got %d requests, want 1", len(reqs))
+		}
+		if reqs[0].tlsState.Version != tls.VersionTLS13 {
+			t.Errorf("negotiated version = %#x, want TLS 1.3", reqs[0].tlsState.Version)
+		}
+		if reqs[0].tlsState.CurveID != tls.X25519 {
+			t.Errorf("negotiated CurveID = %v, want %v", reqs[0].tlsState.CurveID, tls.X25519)
+		}
+	})
+
+	t.Run("KeyExchangeClassical opt-out negotiates classical curve against hybrid server", func(t *testing.T) {
+		server := newFakeServer(t, func(config *tls.Config) {
+			config.MinVersion = tls.VersionTLS13
+		})
+		server.set(leaseFixture(t))
+
+		c, err := New(Config{
+			BaseURL:     server.URL,
+			TLS:         server.roots(),
+			KeyExchange: KeyExchangeClassical,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.GetLease(context.Background(), "lease_01"); err != nil {
+			t.Fatalf("classical opt-out call failed: %v", err)
+		}
+		reqs := server.taken()
+		if len(reqs) != 1 {
+			t.Fatalf("got %d requests, want 1", len(reqs))
+		}
+		if reqs[0].tlsState.Version != tls.VersionTLS13 {
+			t.Errorf("negotiated version = %#x, want TLS 1.3", reqs[0].tlsState.Version)
+		}
+		if reqs[0].tlsState.CurveID == tls.X25519MLKEM768 {
+			t.Errorf("classical opt-out must not negotiate %v", tls.X25519MLKEM768)
+		}
+		if reqs[0].tlsState.CurveID != tls.X25519 && reqs[0].tlsState.CurveID != tls.CurveP256 && reqs[0].tlsState.CurveID != tls.CurveP384 {
+			t.Errorf("unexpected classical CurveID %v", reqs[0].tlsState.CurveID)
+		}
+	})
+
+	t.Run("KeyExchangeClassical honors caller classical CurvePreferences", func(t *testing.T) {
+		server := newFakeServer(t, func(config *tls.Config) {
+			config.MinVersion = tls.VersionTLS13
+		})
+		server.set(leaseFixture(t))
+
+		tlsCfg := server.roots()
+		tlsCfg.CurvePreferences = []tls.CurveID{tls.CurveP384}
+		c, err := New(Config{
+			BaseURL:     server.URL,
+			TLS:         tlsCfg,
+			KeyExchange: KeyExchangeClassical,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.GetLease(context.Background(), "lease_01"); err != nil {
+			t.Fatalf("classical P-384 call failed: %v", err)
+		}
+		reqs := server.taken()
+		if len(reqs) != 1 || reqs[0].tlsState.CurveID != tls.CurveP384 {
+			t.Fatalf("negotiated = %+v, want CurveP384", reqs)
+		}
+	})
+
+	t.Run("TLS 1.2-only server is rejected under both policies", func(t *testing.T) {
+		server := newFakeServer(t, func(config *tls.Config) {
+			config.MaxVersion = tls.VersionTLS12
+		})
+		server.set(leaseFixture(t))
+
+		for _, policy := range []KeyExchangePolicy{KeyExchangeHybrid, KeyExchangeClassical} {
+			c, err := New(Config{
+				BaseURL:     server.URL,
+				TLS:         server.roots(),
+				KeyExchange: policy,
+			})
+			if err != nil {
+				t.Fatalf("policy %s: %v", policy, err)
+			}
+			_, err = c.GetLease(context.Background(), "lease_01")
+			var failure *Error
+			if !errors.As(err, &failure) || failure.Kind != KindTransport {
+				t.Errorf("policy %s against TLS 1.2 server: got %v, want %s", policy, err, KindTransport)
+			}
+		}
+		if len(server.taken()) != 0 {
+			t.Errorf("TLS 1.2 server received %d requests, want 0", len(server.taken()))
+		}
+	})
 }
 
 func leaseFixture(t *testing.T) fixture {

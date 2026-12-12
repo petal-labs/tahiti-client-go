@@ -24,8 +24,8 @@ import (
 
 	"github.com/petal-labs/petalflow/runtime"
 	"github.com/petal-labs/petalflow/tool"
-	lifecycle "github.com/petal-labs/tahiti-client-go/petalflow"
 	tahiti "github.com/petal-labs/tahiti-client-go/client"
+	lifecycle "github.com/petal-labs/tahiti-client-go/petalflow"
 )
 
 // ToolName is the registered tool; actions are referenced as computer.exec.

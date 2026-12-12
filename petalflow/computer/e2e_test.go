@@ -19,9 +19,9 @@ import (
 	"github.com/petal-labs/petalflow/nodes"
 	"github.com/petal-labs/petalflow/runtime"
 	"github.com/petal-labs/petalflow/tool"
+	tahiti "github.com/petal-labs/tahiti-client-go/client"
 	lifecycle "github.com/petal-labs/tahiti-client-go/petalflow"
 	"github.com/petal-labs/tahiti-client-go/petalflow/computer"
-	tahiti "github.com/petal-labs/tahiti-client-go/client"
 )
 
 // tahitiServer answers the protocol and records what reached it. Like a
