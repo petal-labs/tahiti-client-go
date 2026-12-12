@@ -23,7 +23,115 @@ Built on **Go 1.27.1**, `client.New` enforces ADR-038 transport invariants fail-
 
 See [`docs/security.md`](docs/security.md) for the full `client` guardrail specification and the `petalflow/` TLS and cryptographic surface inventory (`petal-labs/tahiti#218`).
 
-## Usage & Verification
+## Usage
+
+Construct a mutual-TLS `client.Client` with an explicit CA root pool and workload certificate, acquire a sandbox with an idempotency key, execute under the lease, and release on exit:
+
+```go
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/petal-labs/tahiti-client-go/client"
+)
+
+func main() {
+	ctx := context.Background()
+
+	rootPEM, err := os.ReadFile("/path/to/tahiti-ca.pem")
+	if err != nil {
+		log.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(rootPEM) {
+		log.Fatal("invalid CA bundle")
+	}
+	identity, err := tls.LoadX509KeyPair("/path/to/client.crt", "/path/to/client.key")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	c, err := client.New(client.Config{
+		BaseURL: "https://tahiti.example.internal:8443",
+		TLS: &tls.Config{
+			RootCAs:      roots,
+			Certificates: []tls.Certificate{identity},
+		},
+		Timeout: time.Minute,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	version := client.ProtocolVersion{Major: client.ProtocolMajor, Minor: client.ProtocolMinor}
+	key := "claim-demo-1"
+	spec := client.SandboxSpec{
+		Version:   version,
+		SandboxId: "demo-1",
+		Image:     "ghcr.io/petal-labs/tahiti-guest@sha256:...",
+		Scopes:    []string{"process.exec"},
+	}
+
+	// Acquire the sandbox and replay with the same idempotency key until Ready.
+	claim, err := c.CreateSandbox(ctx, key, spec)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for claim.State == client.SandboxPending {
+		time.Sleep(2 * time.Second)
+		claim, err = c.CreateSandbox(ctx, key, spec)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	defer func() { _, _ = c.ReleaseSandbox(context.Background(), key, claim.SandboxId) }()
+
+	// Run a command under the acquired lease (v1.9 returns bounded output).
+	res, err := c.Exec(ctx, claim.LeaseId, client.ExecRequest{
+		Version:   version,
+		SandboxId: claim.SandboxId,
+		Argv:      []string{"/bin/echo", "hello from tahiti"},
+		TimeoutMs: 10000,
+		Scopes:    []string{"process.exec"},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if res != nil {
+		fmt.Printf("%s", res.Stdout)
+	}
+}
+```
+
+For networks with legacy middleboxes that drop larger hybrid `X25519MLKEM768` `ClientHello` records, set `KeyExchange: client.KeyExchangeClassical`:
+
+```go
+c, err := client.New(client.Config{
+	BaseURL:     "https://tahiti.example.internal:8443",
+	TLS:         &tls.Config{RootCAs: roots, Certificates: []tls.Certificate{identity}},
+	KeyExchange: client.KeyExchangeClassical,
+})
+```
+
+A complete runnable example covering directory creation, SHA-256 file writes, reads, listings, command execution, lease renewal, and cleanup lives in [`examples/basic/main.go`](examples/basic/main.go):
+
+```sh
+TAHITI_URL=https://localhost:8443 \
+TAHITI_CA_CERT=/path/to/ca.pem \
+TAHITI_CLIENT_CERT=/path/to/client.crt \
+TAHITI_CLIENT_KEY=/path/to/client.key \
+TAHITI_IMAGE=ghcr.io/petal-labs/tahiti-guest@sha256:... \
+  go run ./examples/basic
+```
+
+## Verification
 
 ```sh
 go vet ./...
