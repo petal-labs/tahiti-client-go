@@ -1,0 +1,25 @@
+name: Feature Request
+description: Propose an enhancement to tahiti-client-go or the petalflow submodule
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What use case or problem does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired API or behavior. Note if it requires a protocol change in petal-labs/tahiti.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or workarounds you considered.
+    validations:
+      required: false

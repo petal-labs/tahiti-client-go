@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/petal-labs/tahiti-client-go/security/advisories/new
+    about: Report a security vulnerability privately through GitHub Security Advisories.
+  - name: Tahiti Control Plane / Protocol Issues
+    url: https://github.com/petal-labs/tahiti/issues
+    about: Report server, sandbox, or canonical protocol issues in petal-labs/tahiti.
