@@ -24,6 +24,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -69,15 +70,43 @@ var Operations = map[string]string{
 
 var versionHeader = fmt.Sprintf("%d.%d", ProtocolMajor, ProtocolMinor)
 
+// KeyExchangePolicy selects the TLS 1.3 key-exchange groups offered by a Client.
+type KeyExchangePolicy string
+
+const (
+	// KeyExchangeHybrid prefers hybrid post-quantum key exchange
+	// (tls.X25519MLKEM768), falling back automatically to classical groups
+	// when the server does not support ML-KEM. This is the default when
+	// Config.KeyExchange is empty.
+	KeyExchangeHybrid KeyExchangePolicy = "hybrid"
+	// KeyExchangeClassical restricts key exchange to classical groups only
+	// (X25519, P-256, P-384), omitting tls.X25519MLKEM768. Intended only as
+	// an explicit opt-out for legacy middleboxes that drop larger hybrid
+	// ClientHello records.
+	KeyExchangeClassical KeyExchangePolicy = "classical"
+)
+
+var (
+	defaultHybridCurves    = []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}
+	defaultClassicalCurves = []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384}
+)
+
 // Config configures a Client.
 type Config struct {
 	// BaseURL is the server origin, https://host[:port], with no
 	// credentials, path, or query.
 	BaseURL string
-	// TLS supplies the trusted roots (RootCAs) and, for mutual TLS, the
-	// client certificate. It is cloned; the minimum version is raised to
-	// TLS 1.3 and ALPN is fixed to HTTP/1.1.
+	// TLS supplies the trusted roots (RootCAs, required) and, for mutual TLS,
+	// the client certificate. It is cloned; MinVersion is raised to TLS 1.3
+	// and ALPN is fixed to HTTP/1.1. InsecureSkipVerify, MaxVersion below
+	// TLS 1.3, and classical-only CurvePreferences without KeyExchangeClassical
+	// are rejected with KindInvalidRequest.
 	TLS *tls.Config
+	// KeyExchange controls whether hybrid X25519MLKEM768 is offered. The zero
+	// value defaults to KeyExchangeHybrid. Set KeyExchangeClassical only when
+	// operating behind a legacy middlebox that drops larger hybrid ClientHello
+	// records.
+	KeyExchange KeyExchangePolicy
 	// Timeout bounds each call; zero means DefaultTimeout.
 	Timeout time.Duration
 }
@@ -92,12 +121,13 @@ func New(config Config) (*Client, error) {
 	origin, err := url.Parse(config.BaseURL)
 	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil ||
 		origin.Opaque != "" || (origin.Path != "" && origin.Path != "/") ||
-		origin.RawQuery != "" || origin.ForceQuery || origin.Fragment != "" || config.TLS == nil {
+		origin.RawQuery != "" || origin.ForceQuery || origin.Fragment != "" {
 		return nil, invalidRequest()
 	}
-	tlsConfig := config.TLS.Clone()
-	tlsConfig.MinVersion = tls.VersionTLS13
-	tlsConfig.NextProtos = []string{"http/1.1"}
+	tlsConfig, err := buildTLSConfig(config.TLS, config.KeyExchange)
+	if err != nil {
+		return nil, err
+	}
 	timeout := config.Timeout
 	if timeout == 0 {
 		timeout = DefaultTimeout
@@ -122,6 +152,53 @@ func New(config Config) (*Client, error) {
 		return nil, invalidRequest()
 	}
 	return &Client{api: generated}, nil
+}
+
+func buildTLSConfig(base *tls.Config, policy KeyExchangePolicy) (*tls.Config, error) {
+	if base == nil || base.RootCAs == nil || base.InsecureSkipVerify {
+		return nil, invalidRequest()
+	}
+	if base.MaxVersion != 0 && base.MaxVersion < tls.VersionTLS13 {
+		return nil, invalidRequest()
+	}
+	if base.MinVersion > tls.VersionTLS13 {
+		return nil, invalidRequest()
+	}
+
+	tlsConfig := base.Clone()
+	tlsConfig.MinVersion = tls.VersionTLS13
+	tlsConfig.NextProtos = []string{"http/1.1"}
+
+	switch policy {
+	case "", KeyExchangeHybrid:
+		if len(tlsConfig.CurvePreferences) == 0 {
+			tlsConfig.CurvePreferences = slices.Clone(defaultHybridCurves)
+		} else if !slices.Contains(tlsConfig.CurvePreferences, tls.X25519MLKEM768) {
+			return nil, invalidRequest()
+		}
+	case KeyExchangeClassical:
+		if len(tlsConfig.CurvePreferences) == 0 {
+			tlsConfig.CurvePreferences = slices.Clone(defaultClassicalCurves)
+		} else {
+			for _, curve := range tlsConfig.CurvePreferences {
+				if !isClassicalCurve(curve) {
+					return nil, invalidRequest()
+				}
+			}
+		}
+	default:
+		return nil, invalidRequest()
+	}
+	return tlsConfig, nil
+}
+
+func isClassicalCurve(curve tls.CurveID) bool {
+	switch curve {
+	case tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521:
+		return true
+	default:
+		return false
+	}
 }
 
 // CreateSandbox acquires a sandbox (createSandbox), deduplicated by the
